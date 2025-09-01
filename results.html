@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VFD Savings Results</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        /* ... (existing CSS) */
+        body { font-family: Arial, sans-serif; line-height: 1.6; margin: 0; padding: 20px; }
+        h1, h2 { color: #333; }
+        .results { max-width: 800px; margin: 20px auto; background-color: #f4f4f4; padding: 20px; border-radius: 5px; }
+        .result-item { margin-bottom: 10px; }
+        .back-link { display: inline-block; margin-top: 20px; color: #4CAF50; text-decoration: none; }
+        .back-link:hover { text-decoration: underline; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #4CAF50; color: white; }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+        .heatmap { max-width: 100%; height: auto; }
+
+    </style>
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-csv/1.0.11/jquery.csv.min.js"></script>
+      <script>
+          function exportToCSV() {
+              var data = [['Subsystem ID', 'Subsystem', 'Consumption (KWH)', 'Savings (KWH)', 'Savings (%)', 'Cost Savings (₹)', 'Suspicious']];
+              $('table tbody tr').each(function() {
+                  var row = [];
+                  $(this).find('td').each(function() {
+                      row.push($(this).text());
+                  });
+                  data.push(row);
+              });
+              var csvContent = "data:text/csv;charset=utf-8," + data.map(e => e.join(",")).join("\n");
+              var encodedUri = encodeURI(csvContent);
+              var link = document.createElement("a");
+              link.setAttribute("href", encodedUri);
+              link.setAttribute("download", "vfd_savings_report.csv");
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+          }
+      </script>
+</head>
+<body>
+    <h1>VFD Savings Results</h1>
+    <div class="results">
+        {% if subsystem_type == 'specific' %}
+        <h2>Subsystem Details</h2>
+        <div class="result-item">
+            <strong>Subsystem ID:</strong> {{ subsystem_id }}
+        </div>
+        <div class="result-item">
+            <strong>NE Name:</strong> {{ subsystem_details.NEName }}
+        </div>
+        <div class="result-item">
+            <strong>Building:</strong> {{ subsystem_details.Building }}
+        </div>
+        <div class="result-item">
+            <strong>Floor Name:</strong> {{ subsystem_details.FloorName }}
+        </div>
+        {% endif %}
+
+        <h2>Calculation Parameters</h2>
+        <div class="result-item">
+            <strong>Working Hours:</strong> {{ start_time }} to {{ end_time }}
+        </div>
+        <div class="result-item">
+            <strong>Date Range:</strong> {{ start_date }} to {{ end_date }}
+        </div>
+        <div class="result-item">
+            <strong>Cost per KWH (₹):</strong> {{ cost_per_kwh }}
+        </div>
+        {% if subsystem_type == 'specific' %}
+        <h2>Savings Summary</h2>
+        <div class="result-item">
+            <strong>Total Consumption:</strong> {{ savings.total_consumption|round(2) }} KWH
+        </div>
+        <div class="result-item">
+            <strong>Total Potential Savings:</strong> {{ savings.total_savings|round(2) }} KWH
+        </div>
+        <div class="result-item">
+            <strong>Total Cost Savings:</strong> ₹{{ savings.total_cost_savings|round(2) }}
+        </div>
+        <div class="result-item">
+            <strong>Savings Percentage:</strong> {{ savings.savings_percentage|round(2) }}%
+        </div>
+        {% endif %}
+        {% if subsystem_type == 'specific' %}
+        <h2>Working Hours Consumption Heatmap</h2>
+        <img src="data:image/png;base64,{{ full_day_heatmap }}" alt="Working Hours Heatmap" class="heatmap">
+
+        <h2>Non-Working Hours Consumption Heatmap</h2>
+        <img src="data:image/png;base64,{{ non_working_hours_heatmap }}" alt="Non-Working Hours Heatmap" class="heatmap">
+
+        
+        {% endif %}
+        {% if subsystem_type == 'specific' %}
+        <h2>Daily Savings Breakdown</h2>
+        <table>
+            <tr>
+                <th>Date</th>
+                <th>Consumption (KWH)</th>
+                <th>Savings (KWH)</th>
+                <th>Cost Savings (₹)</th>
+            </tr>
+            {% for day in savings.daily_savings %}
+            <tr>
+                <td>{{ day.date }}</td>
+                <td>{{ day.consumption|round(2) }}</td>
+                <td>{{ day.savings|round(2) }}</td>
+                <td>₹{{ day.cost_savings|round(2) }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+
+
+        
+    </div>
+    {% endif %}
+    {% if subsystem_type == 'generic' %}
+    <h2>Savings Breakdown</h2>
+    <div class="filters">
+        <label for="is_suspicious">Suspicious:</label>
+        <select id="is_suspicious" name="is_suspicious">
+            <option value="">All</option>
+            <option value="true" {% if request.args.get('is_suspicious') == 'true' %}selected{% endif %}>Yes</option>
+            <option value="false" {% if request.args.get('is_suspicious') == 'false' %}selected{% endif %}>No</option>
+        </select>
+        <button onclick="updateResults()">Apply Filters</button>
+    </div>
+        <button onclick="exportToCSV()">Export to CSV</button>
+        <table>
+            <tr>
+                <th><a href="{{ url_for('results_generic', start_time=start_time, end_time=end_time, start_date=start_date, end_date=end_date, cost_per_kwh=cost_per_kwh, sort_by='subsystem_id') }}">Subsystem ID</a></th>
+                <th><a href="{{ url_for('results_generic', start_time=start_time, end_time=end_time, start_date=start_date, end_date=end_date, cost_per_kwh=cost_per_kwh, sort_by='NEName') }}">Subsystem</a></th>
+                <th><a href="{{ url_for('results_generic', start_time=start_time, end_time=end_time, start_date=start_date, end_date=end_date, cost_per_kwh=cost_per_kwh, sort_by='consumption') }}">Consumption (KWH)</a></th>
+                <th><a href="{{ url_for('results_generic', start_time=start_time, end_time=end_time, start_date=start_date, end_date=end_date, cost_per_kwh=cost_per_kwh, sort_by='savings') }}">Savings (KWH)</a></th>
+                <th><a href="{{ url_for('results_generic', start_time=start_time, end_time=end_time, start_date=start_date, end_date=end_date, cost_per_kwh=cost_per_kwh, sort_by='savings_percentage') }}">Savings (%)</a></th>
+                <th><a href="{{ url_for('results_generic', start_time=start_time, end_time=end_time, start_date=start_date, end_date=end_date, cost_per_kwh=cost_per_kwh, sort_by='cost_savings') }}">Cost Savings (₹)</a></th>
+                <th><a href="{{ url_for('results_generic', start_time=start_time, end_time=end_time, start_date=start_date, end_date=end_date, cost_per_kwh=cost_per_kwh, sort_by='is_suspicious') }}">Suspicious</a></th>
+            </tr>
+            {% for day in savings.daily_savings %}
+            <tr>
+                <td><a href="{{ url_for('results_specific', subsystem_id=day.subsystem_id, start_time=start_time, end_time=end_time, start_date=start_date, end_date=end_date, cost_per_kwh=cost_per_kwh) }}">{{ day.subsystem_id }}</a></td>
+                <td>{{ day.NEName }}</td>
+                <td>{{ day.consumption|round(2) }}</td>
+                <td>{{ day.savings|round(2) }}</td>
+                <td>{{ day.savings_percentage }}%</td>
+                <td>{{ day.cost_savings|round(2) }}</td>
+                <td>{% if day.is_suspicious %}Yes{% else %}No{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </table>
+        {% endif %}
+    <a href="/" class="back-link">Back to Calculator</a>
+
+    {% if subsystem_type == 'specific' %}
+    <script>
+        // Parse the JSON strings passed from the Flask app
+        var workingHoursHeatmapJSON = JSON.parse('{{ full_day_heatmap | safe }}');
+        var nonWorkingHoursHeatmapJSON = JSON.parse('{{ non_working_hours_heatmap | safe }}');
+
+        // Render the heatmaps using Plotly
+        Plotly.newPlot('workingHoursHeatmap', workingHoursHeatmapJSON.data, workingHoursHeatmapJSON.layout);
+        Plotly.newPlot('nonWorkingHoursHeatmap', nonWorkingHoursHeatmapJSON.data, nonWorkingHoursHeatmapJSON.layout);
+        
+    </script>
+    {% endif %}
+    {% if subsystem_type == 'generic' %}
+    <script>
+        function updateResults() {
+    var url = new URL(window.location.href);
+    var isSuspicious = $('#is_suspicious').val();
+    if (isSuspicious) {
+        url.searchParams.set('is_suspicious', isSuspicious);
+    } else {
+        url.searchParams.delete('is_suspicious');
+    }
+    window.location.href = url.toString();
+}
+    </script>
+    {% endif %}
+</body>
+</html>

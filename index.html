@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VFD Savings Calculator</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; margin: 0; padding: 20px; }
+        h1 { color: #333; }
+        form { max-width: 400px; margin: 20px auto; }
+        label { display: block; margin-bottom: 5px; }
+        input, select { width: 100%; padding: 8px; margin-bottom: 10px; }
+        input[type="submit"] { background-color: #4CAF50; color: white; padding: 10px 15px; border: none; cursor: pointer; }
+        input[type="submit"]:hover { background-color: #45a049; }
+    </style>
+</head>
+<body>
+    <form method="POST">
+        <label for="subsystem_type">Enter Your Choice:</label>
+        <select id="subsystem_type" name="subsystem_type" required>
+            <option value="generic">Generic</option>
+            <option value="specific">Specific</option>
+        </select>
+        
+        <label for="subsystem_id">Subsystem ID:</label>
+        <select id="subsystem_id" name="subsystem_id" required>
+            {% for system in subsystems %}
+            <option value="{{ system.id }}">{{ system.id }} - {{ system.name }}</option>
+            {% endfor %}
+        </select>
+        
+
+        <label for="start_time">Start Time:</label>
+        <input type="time" id="start_time" name="start_time" value="08:00" required>
+
+        <label for="end_time">End Time:</label>
+        <input type="time" id="end_time" name="end_time" value="20:00" required>
+
+        <label for="start_date">Start Date:</label>
+        <input type="date" id="start_date" name="start_date" required>
+
+        <label for="end_date">End Date:</label>
+        <input type="date" id="end_date" name="end_date" required>
+
+        <label for="cost_per_kwh">Cost per KWH (₹):</label>
+        <input type="number" id="cost_per_kwh" name="cost_per_kwh" step="1" value="0" required>
+
+        <input type="submit" value="Calculate Savings">
+    </form>
+</body>
+</html>
